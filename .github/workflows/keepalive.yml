@@ -1,0 +1,81 @@
+name: Supabase Keepalive
+
+# Keeps the Supabase project from being paused for inactivity.
+# Every 2 days: deletes the previous batch of rows in the `keepalive` table,
+# then inserts 10 new ones. Separate from Bulldozer Pro, so it keeps running
+# while that workflow is paused.
+
+on:
+  schedule:
+    # Every 2 days at 03:17 UTC
+    - cron: '17 3 */2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: pip install --quiet requests
+
+    - name: Ping Supabase (delete old rows, insert 10 new)
+      env:
+        SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      shell: python
+      run: |
+        import os, sys, requests
+        from datetime import datetime, timedelta, timezone
+
+        url = f"{os.environ['SUPABASE_URL']}/rest/v1/keepalive"
+        key = os.environ["SUPABASE_KEY"]
+        headers = {
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        }
+        now = datetime.now(timezone.utc)
+
+        # 1) Delete the batch from the previous run (older than 36h)
+        cutoff = (now - timedelta(hours=36)).isoformat()
+        r = requests.delete(url, headers={**headers, "Prefer": "return=representation"},
+                            params={"created_at": f"lt.{cutoff}"}, timeout=30)
+        if r.status_code >= 300:
+            print(f"Delete failed: {r.status_code} {r.text}")
+            sys.exit(1)
+        print(f"Deleted {len(r.json())} old row(s)")
+
+        # 2) Insert 10 new rows
+        rows = [{"note": f"keepalive {now:%Y-%m-%d %H:%M} #{i + 1}"} for i in range(10)]
+        r = requests.post(url, headers={**headers, "Prefer": "return=minimal"},
+                          json=rows, timeout=30)
+        if r.status_code >= 300:
+            print(f"Insert failed: {r.status_code} {r.text}")
+            sys.exit(1)
+        print("Inserted 10 row(s)")
+
+    # GitHub disables scheduled workflows after 60 days without repo activity.
+    # If the last commit is older than 50 days, push an empty commit.
+    - name: Keep repository active
+      run: |
+        last=$(git log -1 --format=%ct)
+        age_days=$(( ( $(date +%s) - last ) / 86400 ))
+        echo "Last commit was ${age_days} day(s) ago"
+        if [ "$age_days" -ge 50 ]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keepalive"
+          git push
+        fi
