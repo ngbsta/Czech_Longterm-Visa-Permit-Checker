@@ -4,8 +4,9 @@ on:
   # Paused: Czech Interior Ministry systems offline after Dec 2026 cyberattack.
   # Uncomment to resume.
   # schedule:
-  #   # Once per weekday after office hours: 16:30 UTC (17:30 CET / 18:30 CEST)
-  #   - cron: '30 16 * * 1-5'
+  #   # Once a day, every day, after the site's overnight updates:
+  #   # 02:17 UTC (03:17 CET / 04:17 CEST). Data shows decisions appear ~19:00-02:00 Prague, weekends included.
+  #   - cron: '17 2 * * *'
 
   # Run Manual
   workflow_dispatch:

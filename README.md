@@ -6,7 +6,7 @@ Automated visa application tracking system for Czech Republic consulates (Ankara
 
 - **Part 1**: Monitors BEING_PROCESSED applications for status changes (Approved/Rejected)
 - **Part 2**: Scans for new applications in the last 30 days
-- **Runs automatically once per weekday** after office hours (16:30 UTC)
+- **Runs automatically once a day** (02:17 UTC), after the site's overnight updates
 - **Debug mode always on** - detailed logs in GitHub Actions
 - **Supabase storage** - all data stored in PostgreSQL database
 - **Completely free** - runs on GitHub's infrastructure
